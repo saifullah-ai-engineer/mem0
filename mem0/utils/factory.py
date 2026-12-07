@@ -267,8 +267,16 @@ class RerankerFactory:
         if config is None:
             config = config_class(**kwargs)
         elif isinstance(config, dict):
-            config = config_class(**config, **kwargs)
-        elif not isinstance(config, BaseRerankerConfig):
+            # Merge dict config with kwargs; kwargs win, matching LlmFactory.
+            # Merging first avoids passing the same key twice to the config
+            # constructor, and leaves the caller's dict untouched.
+            config = config_class(**{**config, **kwargs})
+        elif isinstance(config, BaseRerankerConfig):
+            if kwargs:
+                # Apply kwargs as overrides instead of silently dropping them.
+                merged = {**config.model_dump(), **kwargs}
+                config = config_class(**merged)
+        else:
             raise ValueError(f"Config must be a {config_class.__name__} instance or dict")
 
         # Import and create the reranker class
